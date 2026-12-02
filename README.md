@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/banner.png" alt="Parcel for iPhone: your agents on your phone, paired with Parcel on your computer through your own relay"></p>
+
 # Parcel for iPhone
 
 The phone side of [Parcel](https://github.com/parcelrs/parcel)'s companion: send prompts to the agents running in
