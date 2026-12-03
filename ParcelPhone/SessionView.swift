@@ -367,6 +367,11 @@ struct SessionView: View {
 
     var composer: some View {
         VStack(spacing: 4) {
+            if let r = agent?.review {
+                ReviewBar(review: r, act: { link.send(.review(id: id, action: $0)); sendTick += 1 }, openOther: { if let o = r.other { switchTo(o) } })
+                    .padding(.horizontal, 12).padding(.top, 6)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
             composerCard
             if dictation.denied { Text("Allow the microphone and speech recognition in Settings to dictate.").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12).padding(.bottom, 4) }
         }
@@ -381,6 +386,7 @@ struct SessionView: View {
             withAnimation(.easeOut(duration: Self.keyboardDuration(n))) { keyboardUp = false }
         }
         .animation(.easeOut(duration: 0.2), value: keyBar)
+        .animation(.easeOut(duration: 0.2), value: agent?.review)
         .onChange(of: link.screenInfo) { if let m = screenMode { lastMode = m } }
         // The keyboard went away with nothing written: the drawer folds (unless pinned).
         .onChange(of: focused) { _, on in if !on && !canSend && !dictation.listening && drawerOpen { drawerOpen = false } }
@@ -1210,5 +1216,64 @@ extension PickedFile {
         guard let data = try? Data(contentsOf: url), data.count <= limit else { return nil }
         let thumb = UIImage(data: data)?.preparingThumbnail(of: CGSize(width: 66, height: 66))
         return PickedFile(name: url.lastPathComponent, data: data, thumb: thumb)
+    }
+}
+
+/// A second opinion on the session's agent, above the composer: where it stands (tap it for the other agent)
+/// and what can be done now, the same as the chip in the corner of the agent's tab on the Mac.
+struct ReviewBar: View {
+    let review: ReviewInfo
+    let act: (String) -> Void
+    let openOther: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: openOther) {
+                HStack(spacing: 7) {
+                    icon
+                    Text(review.text).font(.caption).foregroundStyle(review.needsYou ? .primary : .secondary).lineLimit(1)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(review.other == nil)
+            .accessibilityLabel(review.text)
+            .accessibilityHint(review.other == nil ? "" : "Opens the other agent")
+            Spacer(minLength: 4)
+            ForEach(review.actions, id: \.self) { a in button(a) }
+        }
+        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 5)
+        .background(Color(.tertiarySystemFill), in: Capsule())
+        .noSessionSwipe()
+    }
+
+    @ViewBuilder var icon: some View {
+        switch review.tone {
+        case "working": ProgressView().controlSize(.mini)
+        case "waiting", "undecided": Circle().fill(.orange).frame(width: 7, height: 7)
+        default: Image(systemName: "person.2").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder func button(_ a: String) -> some View {
+        switch a {
+        case "stop", "dismiss":
+            Button { act(a) } label: { Image(systemName: "xmark").font(.caption.weight(.semibold)).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .accessibilityLabel(a == "stop" ? "Stop the back-and-forth" : "Dismiss the review")
+        default:
+            let (label, prominent): (String, Bool) = switch a {
+                case "start": ("Ask", true)
+                case "send": ("Send", true)
+                case "more": ("One more round", true)
+                case "finish": ("Finish", false)
+                default: (a, false)
+            }
+            if prominent {
+                Button(label) { act(a) }.buttonStyle(.borderedProminent).controlSize(.small).font(.caption.weight(.semibold))
+            } else {
+                Button(label) { act(a) }.buttonStyle(.bordered).controlSize(.small).font(.caption)
+            }
+        }
     }
 }

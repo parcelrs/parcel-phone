@@ -88,6 +88,10 @@ struct ProjectCard: View {
                             if a.state == 1, let ask = a.ask?.trimmingCharacters(in: .whitespacesAndNewlines), !ask.isEmpty {
                                 Text(ask).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             }
+                            // A second opinion under way (not the offer of one: that is in the session).
+                            if let r = a.review, r.tone != "offer" {
+                                Label(r.text, systemImage: "person.2").font(.caption).foregroundStyle(r.needsYou ? Color.orange : .secondary).lineLimit(1)
+                            }
                             HStack(spacing: 5) {
                                 StateDot(state: a.state)
                                 Text(stateName(a.state)).font(.caption).foregroundStyle(stateColor(a.state))

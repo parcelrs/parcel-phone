@@ -12,6 +12,20 @@ struct AgentInfo: Codable, Identifiable, Equatable, Hashable {
     let branch: String
     /// What the agent asks when it waits (state 1); absent from older Macs.
     var ask: String? = nil
+    /// The second opinion it takes part in, or one it can be given now; absent from older Macs.
+    var review: ReviewInfo? = nil
+}
+
+/// A second opinion as the Mac describes it on an agent: a line, how it reads ("offer", "working", "waiting",
+/// "ready", "undecided"), what can be done now ("start", "stop", "send", "dismiss", "more", "finish") and the
+/// other agent's session.
+struct ReviewInfo: Codable, Equatable, Hashable {
+    let text: String
+    let tone: String
+    let actions: [String]
+    var other: String? = nil
+    /// Wants the person: an agent waits in it, or it stopped to ask.
+    var needsYou: Bool { tone == "waiting" || tone == "undecided" || tone == "ready" }
 }
 
 struct ProjectInfo: Codable, Identifiable, Equatable, Hashable {
@@ -189,6 +203,7 @@ enum Down {
     case account(tool: String, profile: String)
     case inspect(root: String)
     case git(root: String, action: String, arg: String)
+    case review(id: String, action: String)
 
     var json: Data {
         var d: [String: Any]
@@ -204,6 +219,7 @@ enum Down {
         case .account(let tool, let profile): d = ["t": "account", "tool": tool, "profile": profile]
         case .inspect(let root): d = ["t": "inspect", "root": root]
         case .git(let root, let action, let arg): d = ["t": "git", "root": root, "action": action, "arg": arg]
+        case .review(let id, let action): d = ["t": "review", "id": id, "action": action]
         }
         return (try? JSONSerialization.data(withJSONObject: d)) ?? Data()
     }
